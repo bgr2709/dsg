@@ -1,0 +1,34 @@
+name: DSGet
+options:
+  bundleIdPrefix: fr.perso
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  DSGet:
+    type: application
+    platform: iOS
+    sources: [DSGet]
+    info:
+      path: DSGet/Info.plist
+      properties:
+        CFBundleDisplayName: DS get
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: magnet
+            CFBundleURLSchemes: [magnet]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.perso.dsget
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
