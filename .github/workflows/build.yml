@@ -16,7 +16,11 @@ jobs:
 
       - name: Installer XcodeGen
         run: brew install xcodegen
-
+        
+      - name: Numéro de version
+        run: |
+          echo "enum BuildInfo { static let label = \"build ${{ github.run_number }} · ${GITHUB_SHA::7}\" }" > DSGet/BuildInfo.swift
+          
       - name: Générer le projet Xcode
         run: xcodegen generate
 
