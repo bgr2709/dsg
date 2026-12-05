@@ -118,9 +118,20 @@ final class DSClient {
     }
 
     func addURI(_ uri: String) async throws {
-        let d = try await send(path: taskPath,
-                               form: ["api": taskApi, "version": "1", "method": "create", "uri": uri])
-        try check(d)
+        do {
+            let d = try await send(path: taskPath,
+                                   form: ["api": taskApi, "version": "1", "method": "create", "uri": uri])
+            try check(d)
+        } catch DSErr.api(_) {
+            // DSM 7 : l'interface web utilise DownloadStation2
+            let arr = (try? JSONSerialization.data(withJSONObject: [uri]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+            let d = try await send(path: "entry.cgi",
+                                   form: ["api": "SYNO.DownloadStation2.Task", "version": "2", "method": "create",
+                                          "type": "\"url\"", "url": arr,
+                                          "destination": "\"\"", "create_list": "false"])
+            try check(d)
+        }
     }
 
     func addTorrent(name: String, data: Data) async throws {
@@ -129,13 +140,20 @@ final class DSClient {
         func field(_ n: String, _ v: String) {
             body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(n)\"\r\n\r\n\(v)\r\n".utf8))
         }
-        field("api", taskApi)
-        field("version", "1")
+        // Mêmes paramètres que l'interface web de DSM 7 (destination vide = dossier par défaut)
+        field("api", "SYNO.DownloadStation2.Task")
         field("method", "create")
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: application/x-bittorrent\r\n\r\n".utf8))
+        field("version", "2")
+        field("type", "\"file\"")
+        field("destination", "\"\"")
+        field("create_list", "false")
+        field("mtime", String(Int(Date().timeIntervalSince1970)))
+        field("size", String(data.count))
+        field("file", "[\"torrent\"]")
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"torrent\"; filename=\"\(name)\"\r\nContent-Type: application/x-bittorrent\r\n\r\n".utf8))
         body.append(data)
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-        let d = try await send(path: taskPath, multipart: (body: body, boundary: boundary))
+        let d = try await send(path: "entry.cgi", multipart: (body: body, boundary: boundary))
         try check(d)
     }
 }
