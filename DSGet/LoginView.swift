@@ -45,6 +45,8 @@ struct LoginView: View {
                         }
                     }
                     .disabled(store.isBusy || server.isEmpty || user.isEmpty || pass.isEmpty)
+                } footer: {
+                    Text("Version " + BuildInfo.label)
                 }
             }
             .navigationTitle("DS get")

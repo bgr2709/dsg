@@ -76,6 +76,9 @@ struct SettingsView: View {
                     LabeledContent("Serveur", value: store.server)
                     LabeledContent("Compte", value: store.username)
                 }
+                Section("À propos") {
+                    LabeledContent("Version", value: BuildInfo.label)
+                }
                 Section {
                     Button("Se déconnecter", role: .destructive) {
                         dismiss()
