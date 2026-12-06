@@ -26,13 +26,19 @@ jobs:
 
       - name: Compiler (sans signature)
         run: |
+          set -o pipefail
           xcodebuild -project DSGet.xcodeproj -scheme DSGet \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
 
+      - name: Afficher les erreurs
+        if: failure()
+        run: |
+          grep "error:" build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done || true
+          
       - name: Créer l'IPA
         run: |
           mkdir Payload
