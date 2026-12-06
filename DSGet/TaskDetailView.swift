@@ -72,6 +72,24 @@ struct TaskDetailView: View {
 
     // MARK: - Sections
 
+    private var uploadedBytes: Int64? {
+        if let v = detail?.additional?.transfer?.size_uploaded { return v }
+        return current?.additional?.transfer?.size_uploaded
+    }
+
+    private var addedText: String? {
+        guard let ct = detail?.additional?.detail?.create_time?.value, ct > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: TimeInterval(ct))
+        return date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private var peersText: String? {
+        guard let d = detail?.additional?.detail,
+              let s = d.connected_seeders?.value,
+              let l = d.connected_leechers?.value else { return nil }
+        return "\(s) / \(l)"
+    }
+
     private var infoSection: some View {
         Section("Informations") {
             VStack(alignment: .leading, spacing: 6) {
@@ -81,21 +99,17 @@ struct TaskDetailView: View {
                     .font(.callout)
                     .disabled(detail == nil)
             }
-            if let s = detail?.additional?.transfer?.size_uploaded ?? current?.additional?.transfer?.size_uploaded {
-                LabeledContent("Envoyé", value: Fmt.bytes(s))
+            if let up = uploadedBytes {
+                LabeledContent("Envoyé", value: Fmt.bytes(up))
             }
             if let c = current {
                 LabeledContent("Taille", value: Fmt.bytes(c.total))
             }
-            if let d = detail?.additional?.detail {
-                if let s = d.connected_seeders?.value, let l = d.connected_leechers?.value {
-                    LabeledContent("Sources / pairs", value: "\(s) / \(l)")
-                }
-                if let ct = d.create_time?.value, ct > 0 {
-                    LabeledContent("Ajouté le",
-                                   value: Date(timeIntervalSince1970: TimeInterval(ct))
-                                    .formatted(date: .abbreviated, time: .shortened))
-                }
+            if let p = peersText {
+                LabeledContent("Sources / pairs", value: p)
+            }
+            if let a = addedText {
+                LabeledContent("Ajouté le", value: a)
             }
             if let e = loadError {
                 Text(e).font(.footnote).foregroundColor(.orange)
@@ -108,50 +122,33 @@ struct TaskDetailView: View {
         if !rows.isEmpty {
             Section {
                 ForEach(rows) { r in
-                    Button {
-                        Task { await apply([r.index], r.wanted ? "skip" : "normal") }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: r.wanted ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundColor(r.wanted ? .accentColor : .secondary)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(r.file.filename)
-                                    .font(.subheadline)
-                                    .lineLimit(2)
-                                    .strikethrough(!r.wanted)
-                                    .foregroundColor(r.wanted ? .primary : .secondary)
-                                Text("\(Fmt.bytes(r.file.size_downloaded?.value ?? 0)) / \(Fmt.bytes(r.file.size?.value ?? 0)) · \(priorityLabel(r.file.priority))")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Priorité haute") { Task { await apply([r.index], "high") } }
-                        Button("Priorité normale") { Task { await apply([r.index], "normal") } }
-                        Button("Priorité basse") { Task { await apply([r.index], "low") } }
-                        Button("Ne pas télécharger", role: .destructive) { Task { await apply([r.index], "skip") } }
+                    FileRowView(row: r) { prio in
+                        Task { await apply([r.index], prio) }
                     }
                 }
             } header: {
-                HStack {
-                    Text("Fichiers (\(rows.count))")
-                    Spacer()
-                    Menu {
-                        Button("Tout cocher") { Task { await apply(rows.map { $0.index }, "normal") } }
-                        Button("Tout décocher") { Task { await apply(rows.map { $0.index }, "skip") } }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                }
-                .textCase(nil)
+                filesHeader
             } footer: {
                 Text("Touche un fichier pour l'inclure ou l'ignorer. Appui long : priorité.")
             }
         }
     }
+
+    private var filesHeader: some View {
+        HStack {
+            Text("Fichiers (\(rows.count))")
+            Spacer()
+            Menu {
+                Button("Tout cocher") { Task { await apply(allIndexes, "normal") } }
+                Button("Tout décocher") { Task { await apply(allIndexes, "skip") } }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        .textCase(nil)
+    }
+
+    private var allIndexes: [Int] { rows.map { $0.index } }
 
     private var actionsSection: some View {
         Section {
@@ -194,6 +191,45 @@ struct TaskDetailView: View {
     private func changeDestination(_ path: String) async {
         if await store.setDestination(taskID, path) {
             await load()
+        }
+    }
+}
+
+private struct FileRowView: View {
+    let row: FileRow
+    let onSet: (String) -> Void
+
+    private var detailLine: String {
+        let done = Fmt.bytes(row.file.size_downloaded?.value ?? 0)
+        let total = Fmt.bytes(row.file.size?.value ?? 0)
+        return done + " / " + total + " · " + priorityLabel(row.file.priority)
+    }
+
+    var body: some View {
+        Button {
+            onSet(row.wanted ? "skip" : "normal")
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: row.wanted ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundColor(row.wanted ? Color.accentColor : Color.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(row.file.filename)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .strikethrough(!row.wanted)
+                    Text(detailLine)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Priorité haute") { onSet("high") }
+            Button("Priorité normale") { onSet("normal") }
+            Button("Priorité basse") { onSet("low") }
+            Button("Ne pas télécharger", role: .destructive) { onSet("skip") }
         }
     }
 }

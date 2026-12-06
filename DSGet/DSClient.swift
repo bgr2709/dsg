@@ -156,4 +156,84 @@ final class DSClient {
         let d = try await send(path: "entry.cgi", multipart: (body: body, boundary: boundary))
         try check(d)
     }
+
+    // MARK: - Détails d'une tâche
+
+    func info(id: String) async throws -> DetailTask {
+        let d = try await send(path: taskPath,
+                               query: ["api": taskApi, "version": "1", "method": "getinfo",
+                                       "id": id, "additional": "detail,file,transfer"])
+        let r = try JSONDecoder().decode(Resp<DetailResp>.self, from: d)
+        guard r.success, let t = r.data?.tasks.first else { throw DSErr.api(r.error?.code ?? -1) }
+        return t
+    }
+
+    /// Certaines réponses DSM sont « success: true » avec une erreur par élément.
+    private func checkItems(_ data: Data) throws {
+        guard let o = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw DSErr.api(-1) }
+        if (o["success"] as? Bool) != true {
+            let code = ((o["error"] as? [String: Any])?["code"] as? Int) ?? -1
+            throw DSErr.api(code)
+        }
+        if let arr = o["data"] as? [[String: Any]],
+           let bad = arr.first(where: { (($0["error"] as? Int) ?? 0) != 0 }) {
+            throw DSErr.api((bad["error"] as? Int) ?? -1)
+        }
+    }
+
+    func setDestination(id: String, destination: String) async throws {
+        let d = try await send(path: taskPath,
+                               form: ["api": taskApi, "version": "2", "method": "edit",
+                                      "id": id, "destination": destination])
+        try checkItems(d)
+    }
+
+    private var infoCache: [String: (path: String, version: Int)] = [:]
+
+    private func apiInfo(_ name: String) async throws -> (path: String, version: Int) {
+        if let c = infoCache[name] { return c }
+        let d = try await send(path: "auth.cgi",
+                               query: ["api": "SYNO.API.Info", "version": "1",
+                                       "method": "query", "query": name])
+        guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let data = o["data"] as? [String: Any],
+              let e = data[name] as? [String: Any],
+              let path = e["path"] as? String,
+              let v = e["maxVersion"] as? Int else { throw DSErr.api(102) }
+        infoCache[name] = (path, v)
+        return (path, v)
+    }
+
+    /// priority : "skip" (ne pas télécharger), "low", "normal", "high"
+    func setFilePriority(taskId: String, indexes: [Int], priority: String) async throws {
+        let api = "SYNO.DownloadStation2.Task.BT.File"
+        let info = try await apiInfo(api)
+        let idx = "[" + indexes.map(String.init).joined(separator: ",") + "]"
+        let d = try await send(path: info.path,
+                               form: ["api": api, "version": String(info.version), "method": "set_priority",
+                                      "task_id": "\"\(taskId)\"", "index": idx,
+                                      "priority": "\"\(priority)\""])
+        try checkItems(d)
+    }
+
+    // MARK: - File Station (choix du dossier)
+
+    func listShares() async throws -> [FSItem] {
+        let d = try await send(path: "entry.cgi",
+                               query: ["api": "SYNO.FileStation.List", "version": "2",
+                                       "method": "list_share", "onlywritable": "true"])
+        let r = try JSONDecoder().decode(Resp<SharesData>.self, from: d)
+        guard r.success, let s = r.data else { throw DSErr.api(r.error?.code ?? -1) }
+        return s.shares
+    }
+
+    func listFolders(_ path: String) async throws -> [FSItem] {
+        let d = try await send(path: "entry.cgi",
+                               query: ["api": "SYNO.FileStation.List", "version": "2", "method": "list",
+                                       "folder_path": path, "filetype": "dir",
+                                       "limit": "1000", "sort_by": "name"])
+        let r = try JSONDecoder().decode(Resp<FilesData>.self, from: d)
+        guard r.success, let f = r.data else { throw DSErr.api(r.error?.code ?? -1) }
+        return f.files
+    }
 }

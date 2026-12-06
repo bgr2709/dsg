@@ -124,20 +124,8 @@ struct TaskListView: View {
         }
         .sheet(isPresented: $showAdd) { AddView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
-        .confirmationDialog(
-            selected?.title ?? "",
-            isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }),
-            titleVisibility: .visible,
-            presenting: selected
-        ) { t in
-            if t.isPausable {
-                Button("Mettre en pause") { Task { await store.act("pause", t) } }
-            }
-            if t.isResumable {
-                Button("Reprendre") { Task { await store.act("resume", t) } }
-            }
-            Button("Supprimer de la liste", role: .destructive) { Task { await store.act("delete", t) } }
-            Button("Annuler", role: .cancel) {}
+        .sheet(item: $selected) { t in
+            TaskDetailView(taskID: t.id).environmentObject(store)
         }
     }
 

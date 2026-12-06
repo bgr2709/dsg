@@ -166,6 +166,43 @@ final class Store: ObservableObject {
         return true
     }
 
+    // MARK: - Détails d'une tâche
+
+    func detail(_ id: String) async throws -> DetailTask {
+        try await perform { try await $0.info(id: id) }
+    }
+
+    func setDestination(_ id: String, _ path: String) async -> Bool {
+        let dest = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        do {
+            try await perform { try await $0.setDestination(id: id, destination: dest) }
+            toast("Destination modifiée")
+            await refresh()
+            return true
+        } catch {
+            toast("Échec : " + Self.message(error) + " (essaie en pause)")
+            return false
+        }
+    }
+
+    func setFiles(_ id: String, indexes: [Int], priority: String) async -> Bool {
+        do {
+            try await perform { try await $0.setFilePriority(taskId: id, indexes: indexes, priority: priority) }
+            return true
+        } catch {
+            toast("Échec : " + Self.message(error))
+            return false
+        }
+    }
+
+    func shares() async throws -> [FSItem] {
+        try await perform { try await $0.listShares() }
+    }
+
+    func folders(_ path: String) async throws -> [FSItem] {
+        try await perform { try await $0.listFolders(path) }
+    }
+
     func handleIncoming(_ url: URL) {
         guard url.scheme == "magnet" else { return }
         if isLoggedIn {
