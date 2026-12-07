@@ -57,6 +57,7 @@ struct TaskDetailView: View {
                     Task { await changeDestination(path) }
                 }
                 .environmentObject(store)
+                .tint(Brand.orange)
             }
             .confirmationDialog("Supprimer ce téléchargement de la liste ?",
                                 isPresented: $confirmDelete, titleVisibility: .visible) {

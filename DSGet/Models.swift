@@ -51,10 +51,10 @@ struct DSTask: Identifiable, Equatable, Decodable {
 
     var color: Color {
         switch status {
-        case "downloading": return Color(red: 0.0, green: 0.48, blue: 1.0)
+        case "downloading": return Brand.orange
         case "finished", "seeding": return Color(red: 0.13, green: 0.62, blue: 0.38)
         case "error": return .red
-        case "hash_checking", "extracting", "finishing": return .orange
+        case "hash_checking", "extracting", "finishing": return .purple
         default: return .gray
         }
     }

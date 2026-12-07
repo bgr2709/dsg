@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let synoBlue = Color(red: 0.0, green: 0.31, blue: 0.58)
+private let brand = Brand.orange
 
 struct TaskRow: View {
     let task: DSTask
@@ -91,7 +91,7 @@ struct TaskListView: View {
                         .font(.title2.bold())
                         .foregroundColor(.white)
                         .frame(width: 58, height: 58)
-                        .background(Circle().fill(synoBlue))
+                        .background(Circle().fill(brand))
                         .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
                 }
                 .padding(.trailing, 18)
@@ -114,7 +114,7 @@ struct TaskListView: View {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }
             }
-            .toolbarBackground(synoBlue, for: .navigationBar)
+            .toolbarBackground(brand, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { speedBar }
@@ -122,10 +122,10 @@ struct TaskListView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await store.poll() }
         }
-        .sheet(isPresented: $showAdd) { AddView().environmentObject(store) }
-        .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
+        .sheet(isPresented: $showAdd) { AddView().environmentObject(store).tint(brand) }
+        .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store).tint(brand) }
         .sheet(item: $selected) { t in
-            TaskDetailView(taskID: t.id).environmentObject(store)
+            TaskDetailView(taskID: t.id).environmentObject(store).tint(brand)
         }
     }
 

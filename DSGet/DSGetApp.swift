@@ -8,6 +8,7 @@ struct DSGetApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .tint(Brand.orange)
                 .onOpenURL { url in store.handleIncoming(url) }
         }
     }
