@@ -14,13 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer XcodeGen
-        run: brew install xcodegen
-        
       - name: Numéro de version
         run: |
           echo "enum BuildInfo { static let label = \"build ${{ github.run_number }} · ${GITHUB_SHA::7}\" }" > DSGet/BuildInfo.swift
-          
+
+      - name: Reconstruire l'icône
+        run: |
+          test -f icon.png || { echo "::error::icon.png manquant à la racine du dépôt"; exit 1; }
+          rm -rf DSGet/Assets.xcassets/AppIcon.appiconset
+          mkdir -p DSGet/Assets.xcassets/AppIcon.appiconset
+          cp icon.png DSGet/Assets.xcassets/AppIcon.appiconset/icon.png
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > DSGet/Assets.xcassets/AppIcon.appiconset/Contents.json
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
       - name: Générer le projet Xcode
         run: xcodegen generate
 
@@ -38,7 +46,7 @@ jobs:
         if: failure()
         run: |
           grep "error:" build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done || true
-          
+
       - name: Créer l'IPA
         run: |
           mkdir Payload
